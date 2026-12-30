@@ -43,8 +43,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #song{display:flex;align-items:center;height:46px;padding:0 13px;font-size:21px;line-height:1;text-decoration:none;white-space:nowrap;color:#341018;background:#ffcf5c;pointer-events:auto;-webkit-tap-highlight-color:transparent;box-shadow:0 -4px 0 #341018,0 4px 0 #341018,-4px 0 0 #341018,4px 0 0 #341018,inset 0 -5px 0 #e0a02e}
 #song:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #bar.fin{gap:14px}#bar.fin #go{min-width:0;padding:0 13px;font-size:21px;white-space:nowrap}#bar.fin #mar{min-width:0;padding:0 11px;white-space:nowrap}
+#bar.tres{gap:14px}#bar.tres #go{min-width:104px;padding:0 13px}#bar.tres #mar{min-width:0;padding:0 11px;white-space:nowrap}
 @media(max-height:460px){h1{font-size:34px}#txt.small h1{font-size:30px}#txt p{margin-top:4px;font-size:20px}}
-@media(max-width:385px){#bar.fin{gap:11px}#bar.fin>*{padding:0 8px!important;font-size:19px!important}}
+@media(max-width:385px){#bar.fin,#bar.tres{gap:11px}#bar.fin>*,#bar.tres>*{padding:0 8px!important;font-size:19px!important}#bar.tres #go{min-width:88px}}
 .pet{position:fixed;background:none;-webkit-tap-highlight-color:transparent}
 #say{position:fixed;transform:translate(-50%,-100%);width:max-content;max-width:150px;padding:6px 9px;font-size:20px;line-height:1.05;overflow-wrap:anywhere;text-align:center;color:#341018;background:#fffaf0;box-shadow:0 -3px 0 #341018,0 3px 0 #341018,-3px 0 0 #341018,3px 0 0 #341018;pointer-events:none}
 /* pantalla de cine en la playa (solo en la versión de GitHub) */
@@ -81,9 +82,10 @@ const MANO   = {titulo:'Lo hablamos de la mano',     texto:'Tú y yo, sin prisa 
 const PAPU   = {titulo:'Los papu pro no se enojan',  texto:'Acuérdate del reel.'};
 const ABRAZO = {titulo:'Te quiero mucho',            texto:'Con calma, papu pro.'};
 const FAMILIA= {titulo:'Nuestra familia',            texto:''};
-const CANCION= {boton:'Tu canción', enlace:'https://www.youtube.com/watch?v=lcoqOPaBe9M'};   // Mon Laferte, My One And Only Love (video oficial)
-const CINE = true;                 // true solo en la versión de GitHub: el video oficial dentro de la página
+const CANCION= {boton:'Tu canción', ver:'Ver video', quitar:'Quitar video', enlace:'https://music.youtube.com/watch?v=lcoqOPaBe9M'};   // Mon Laferte, My One And Only Love (video oficial)
+const CINE = false;                // apagado; en true, el botón "Ver video" muestra el video oficial en la tele
 const MUSICA = '';                 // solo la copia del PC: un audio al lado de la página, suena al abrir el sobre
+const MELODIA = !MUSICA;          // la melodía suave del principio (hecha para esta página)
 const DICEN = {                    // al tocar a cada uno
   dog:['¡Yo también quiero abrazo!'],
   gray:['Un bañito y se me pasa'],
@@ -191,9 +193,9 @@ function dither(c,P,bands,grain){
 let S,css,W,H,CX,GY,HOR,SHO,sky,sea,sand,layer,grains,gbuf,gd,PL={},lastT=-1;
 const ART={};
 // la pantallita: arriba en el teléfono; un televisor en la esquina en el PC; un cartel si el teléfono está acostado
-let tira=false,pant=null;
+let tira=false,pant=null,viendo=false;
 function cine(){
-  LZ=LUZ;pant=null;if(!CINE)return;
+  LZ=LUZ;pant=null;if(!viendo){$('cine').hidden=$('pista').hidden=true;txt.style.width='';return}
   // 200x200 es lo mínimo que permite YouTube para su reproductor
   const w=200,h=200,tele=!tira&&innerWidth>=900&&innerHeight>=460,x=tira?(innerWidth-w)/2:innerWidth-w-30,y=tira?Math.max(30,Math.round(20*css)):tele?innerHeight-h-34:Math.round(20*css)+10;
   Object.assign($('cine').style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});$('cine').hidden=false;
@@ -204,7 +206,7 @@ function cine(){
 }
 function fit(){
   const d=devicePixelRatio||1,w=innerWidth*d,h=innerHeight*d;
-  tira=CINE&&(innerWidth<700||innerWidth<innerHeight);
+  tira=viendo&&(innerWidth<700||innerWidth<innerHeight);
   S=Math.max(1,Math.floor(Math.min(w/176,tira?(h-212*d)/282:h/(w>h*1.2?250:300))));css=S/d;W=Math.ceil(w/S);H=Math.ceil(h/S);
   cv.width=W;cv.height=H;cv.style.width=W*css+'px';cv.style.height=H*css+'px';
   CX=W>>1;GY=H-Math.round(72/css)-3;HOR=GY-104;SHO=GY-60;
@@ -511,33 +513,45 @@ function place(){
   document.querySelectorAll('.pet').forEach(b=>{const p=PL[b.dataset.w];if(!p)return;Object.assign(b.style,{left:p.x*css+'px',top:p.y*css+'px',width:p.w*css+'px',height:p.h*css+'px'})});
 }
 // la canción se abre en YouTube; si el mar está sonando, se calla
-Object.assign($('song'),{textContent:CANCION.boton,href:CANCION.enlace});
-// el reproductor oficial de YouTube se enciende al abrir el sobre
-let sonando=false,fallo=false;
+if(CINE){const b=document.createElement('button');b.id='song';b.type='button';b.hidden=true;b.textContent=CANCION.ver;$('song').replaceWith(b)}
+else Object.assign($('song'),{textContent:CANCION.boton,href:CANCION.enlace});
+$('bar').classList.add('tres');
+// el reproductor oficial de YouTube: solo existe mientras la tele está a la vista
+let sonando=false,tele=null,donde=0;
+const CORAZON=$('cine').innerHTML;
 if(CINE){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.async=true;document.head.append(s)}
+function verVideo(si){
+  viendo=si;$('song').textContent=si?CANCION.quitar:CANCION.ver;
+  if(tele)tele.apaga();tele=null;sonando=false;
+  $('cine').innerHTML=CORAZON;$('mar').hidden=si;refit();
+  if(si)tele=proyecta();
+  ambiente();
+}
 function proyecta(){
-  if(!CINE)return;
-  const c=$('cine'),id=new URL(CANCION.enlace).searchParams.get('v'),t0=Date.now();let fallas=0,donde=0;
-  const falla=()=>{fallo=true;c.innerHTML='';const a=document.createElement('a');Object.assign(a,{href:CANCION.enlace,target:'_blank',rel:'noopener',textContent:'Toca aquí para oír tu canción en YouTube'});c.append(a);$('pista').hidden=true};
-  const aviso=()=>{if(!sonando&&!fallo)$('pista').hidden=false};
+  const c=$('cine'),id=new URL(CANCION.enlace).searchParams.get('v'),t0=Date.now();let fallas=0,fallo=false,vivo=true,yt=null;
+  const falla=()=>{fallo=true;sonando=false;c.innerHTML='';const a=document.createElement('a');Object.assign(a,{href:CANCION.enlace,target:'_blank',rel:'noopener',textContent:'Toca aquí para oír tu canción en YouTube'});c.append(a);$('pista').hidden=true;$('mar').hidden=false;ambiente()};
+  const aviso=()=>{if(vivo&&!sonando&&!fallo)$('pista').hidden=false};
   (function pon(){
+    if(!vivo)return;
     if(!(window.YT&&YT.Player)){if(Date.now()-t0>9000)falla();else setTimeout(pon,150);return}
     const d=document.createElement('div');c.append(d);
-    new YT.Player(d,{host:'https://www.youtube-nocookie.com',videoId:id,width:'100%',height:'100%',playerVars:{autoplay:1,playsinline:1,rel:0,loop:1,playlist:id},events:{
-      onReady:e=>{e.target.setVolume(65);e.target.playVideo();setTimeout(aviso,20000)},
+    yt=new YT.Player(d,{host:'https://www.youtube-nocookie.com',videoId:id,width:'100%',height:'100%',playerVars:{autoplay:1,playsinline:1,rel:0,loop:1,playlist:id,start:Math.floor(donde)},events:{
+      onReady:e=>{if(!vivo)return;e.target.setVolume(65);e.target.playVideo();setTimeout(aviso,8000)},
       onAutoplayBlocked:aviso,   // en algunos teléfonos (iPhone) hay que darle play
-      onStateChange:e=>{if(e.data===1){sonando=true;fallas=0;$('pista').hidden=true}},
+      onStateChange:e=>{if(vivo&&e.data===1){sonando=true;fallas=0;$('pista').hidden=true;ambiente()}},
       onError:e=>{   // un fallo pasajero: lo intenta otra vez desde donde iba
-        if(++fallas>3){falla();return}
+        if(!vivo)return;if(++fallas>3){falla();return}
         const s=Math.max(donde,e.target.getCurrentTime?.()||0);donde=s;
-        setTimeout(()=>{if(!fallo)e.target.loadVideoById({videoId:id,startSeconds:s})},1200*fallas);
+        setTimeout(()=>{if(vivo&&!fallo)e.target.loadVideoById({videoId:id,startSeconds:s})},1200*fallas);
       }}});
   })();
+  return {apaga(){vivo=false;try{donde=yt.getCurrentTime()||donde}catch(_){}try{yt.destroy()}catch(_){}}};
 }
 const tema=MUSICA?Object.assign(new Audio(MUSICA),{loop:true,volume:.55}):null;
 $('song').addEventListener('click',e=>{
+  if(CINE){verVideo(!viendo);return}
   if(tema){e.preventDefault();tema.paused?tema.play().catch(()=>{}):tema.pause();return}
-  if($('mar').getAttribute('aria-pressed')==='true')$('mar').click();
+  if(!mudo){mudo=true;ambiente()}   // se va a YouTube Music: aquí queda en silencio para no pisar su canción
 });
 if(tema)for(const n of ['play','pause'])tema.addEventListener(n,()=>{$('song').textContent=tema.paused?CANCION.boton:'Pausar'});
 const timers=[];
@@ -568,10 +582,11 @@ function drawEnv(dt,t){
 $('sobre').addEventListener('click',()=>go.click());
 async function invite(){
   env.on=1;await press(INVITA.boton);
-  $('sobre').hidden=true;txt.lastElementChild.style.visibility='hidden';env.o=0;chime();if(tema){tema.play().catch(()=>{});$('song').hidden=false}proyecta();
+  $('sobre').hidden=true;txt.lastElementChild.style.visibility='hidden';env.o=0;chime();if(tema){tema.play().catch(()=>{});$('song').hidden=false}
+  if(MELODIA){mudo=false;$('mar').hidden=false;ambiente(1.3)}
   for(let i=0;i<20;i++){const an=-Math.PI*(.1+.8*i/19),v=rnd(50,110);hearts.push({x:CX-3,y:env.y+6,a:-.75-rnd(.35),s:rnd(6),vx:Math.cos(an)*v,vy:Math.sin(an)*v*.9})}
   await new Promise(r=>timers.push({t:2.7,r}));
-  words(INICIO.titulo,INICIO.texto).then(()=>txt.lastElementChild.style.visibility='');await wait(.8);env.on=0;story();
+  words(INICIO.titulo,INICIO.texto).then(()=>txt.lastElementChild.style.visibility='');await wait(.8);env.on=0;$('song').hidden=false;story();
 }
 async function story(){
   here.clear();P=[];for(const k in G)delete G[k];for(const k in act)delete act[k];ball.on=fly.on=fly.k=duo.on=jet.on=bomb.on=0;boom.a=9;gather=loca=false;balloon=0;done=false;T=Tto=0;lit=.06;$('pets').hidden=true;stormOn=1;startStorm();
@@ -601,9 +616,9 @@ async function story(){
   lit=1;done=true;await words(FAMILIA.titulo,FAMILIA.texto,{day:1});love('couple',9);
   cv.setAttribute('aria-label','Amanecer en la playa: una pareja abrazada, una perrita, tres gatos y un ganso avión que pasa saludando');
   await wait(2.2);$('pets').hidden=false;place();Object.assign(jet,{on:1,t:0,n:0,said:0,x:-99});await wait(7.2);if(sayT<=0)talk('orange','Tócanos');
-  $('bar').classList.add('fin');$('song').hidden=CINE;
+  $('bar').classList.add('fin');$('song').hidden=false;
   await press('Ver otra vez');
-  $('song').hidden=!tema;$('bar').classList.remove('fin');
+  $('bar').classList.remove('fin');
   txt.classList.add('off');cv.classList.add('off');$('pets').hidden=true;await wait(.6);
   words(INICIO.titulo,INICIO.texto);story();cv.classList.remove('off');
 }
@@ -629,7 +644,8 @@ for(const w of ['kat','yo','dog','gray','white','orange','ganso']){
 
 // ----- sonido del mar, hecho con ruido -----
 let ac,vol;
-const audio=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();Promise.resolve(ac.resume()).catch(()=>{});return ac};
+const audio=()=>{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();}
+  Promise.resolve(ac.resume()).catch(()=>{});return ac};
 function meow(){
   try{
     const a=audio(),t=a.currentTime+.03,o=a.createOscillator(),v=a.createOscillator(),vg=a.createGain(),f=a.createBiquadFilter(),f2=a.createBiquadFilter(),g2=a.createGain(),e=a.createGain();
@@ -655,11 +671,44 @@ function bang(){
     for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2;s.buffer=b;f.type='lowpass';f.frequency.value=900;h.gain.value=.4;s.connect(f).connect(h).connect(a.destination);s.start(t);
     chime(.2)}catch(_){}
 }
-$('mar').addEventListener('click',e=>{
-  const on=e.target.getAttribute('aria-pressed')!=='true';
+// ----- melodía suave, hecha para esta página: una cajita de música con arpa y colchón -----
+// cada nota: [compás, tiempo, duración, nota MIDI]
+const PULSO=60/72,COMPASES=16;
+const ACORDES=[[53,60,64,69],[50,57,60,65],[46,58,62,65],[48,58,60,67],[53,60,64,69],[50,57,60,65],[43,58,62,65],[48,58,60,65],
+  [46,58,62,69],[45,60,64,67],[43,58,62,65],[53,57,60,67],[46,58,62,69],[45,60,64,67],[43,58,62,65],[53,57,60,64]];
+const CANTO=[[0,0,1.5,81],[0,1.5,.5,79],[0,2,2,72],[1,0,1,77],[1,1,1,81],[1,2,1.5,79],[1,3.5,.5,77],[2,0,1.5,74],[2,1.5,.5,77],[2,2,1,82],[2,3,1,81],[3,0,3,79],
+  [4,0,1.5,81],[4,1.5,.5,79],[4,2,2,84],[5,0,1,81],[5,1,1,77],[5,2,2,74],[6,0,1,82],[6,1,1,81],[6,2,1,79],[6,3,1,74],[7,0,1,77],[7,1,1,76],[7,2,2,79],
+  [8,0,1.5,86],[8,1.5,.5,84],[8,2,1,82],[8,3,1,77],[9,0,1.5,84],[9,1.5,.5,81],[9,2,2,76],[10,0,1,82],[10,1,1,79],[10,2,1,74],[10,3,1,79],[11,0,3,81],
+  [12,0,.5,74],[12,.5,.5,77],[12,1,1,82],[12,2,2,86],[13,0,1,84],[13,1,1,79],[13,2,1,76],[13,3,1,79],[14,0,1,82],[14,1,1,81],[14,2,1,79],[14,3,1,76],[15,0,4,77]];
+const RITMO=22050;
+async function compone(){   // se calcula nota por nota, sin trabar la página
+  const largo=Math.round(COMPASES*4*PULSO*RITMO),cola=4*RITMO,x=new Float32Array(largo+cola),D=Math.round(PULSO*.75*RITMO);
+  // una nota: sube en 'ataque', aguanta hasta 'fin' y se apaga con 'caida' (segundos)
+  const nota=(t0,hz,v,ataque,fin,caida)=>{
+    const a=Math.round(t0*RITMO),n=Math.min(x.length-a,Math.round((fin+caida*6)*RITMO)),w=2*Math.PI*hz/RITMO,k=2*Math.cos(w),q=Math.exp(-1/(caida*RITMO)),A=ataque*RITMO,F=fin*RITMO;
+    let s0=-Math.sin(w),s1=0,e=1;
+    for(let i=0;i<n;i++){const s=s1;s1=k*s1-s0;s0=s;if(i>F)e*=q;x[a+i]+=s*v*e*(i<A?i/A:1)}};
+  const hz=m=>440*2**((m-69)/12),respiro=()=>new Promise(r=>setTimeout(r));
+  for(const [c,b,d,m] of CANTO){const s=(c*4+b)*PULSO,v=.32+.1*Math.min(1,d/2),f=hz(m);
+    nota(s,f,v,.008,.008,.42+d*.16);nota(s,f*2,v*.2,.006,.006,.22);nota(s,f*5.04,v*.045,.004,.004,.07)}
+  await respiro();
+  for(let c=0;c<COMPASES;c++){const n=ACORDES[c],s=c*4*PULSO,L=4*PULSO;
+    [0,1,2,3,2,1,2,3].forEach((q,i)=>{const f=hz(n[q]+(q?0:12)),v=i?.085:.125;nota(s+i*PULSO/2,f,v,.012,.012,.38);nota(s+i*PULSO/2,f*3,v*.08,.008,.008,.15)});
+    n.forEach((m,q)=>{const f=hz(m)*(1+(q-1.5)*.0008),v=q?.024:.042;nota(s,f,v,.7,L-.1,.22);nota(s,f*3,v*.09,.7,L-.1,.22)});
+    if(c%4===3)await respiro()}
+  let h=0;for(let i=D;i<x.length;i++){h+=(x[i-D]-h)*.45;x[i]+=h*.28}   // un eco suave
+  for(let i=0;i<cola;i++)x[i]+=x[largo+i];   // el final se encima con el principio: la vuelta no se nota
+  return x.subarray(0,largo);
+}
+const partitura=MELODIA?compone().catch(()=>null):null;
+let mudo=true,mus=null;
+function ambiente(espera=0){
   try{
     audio();
-    if(!vol){
+    // con música: en iPhone suena aunque esté en silencio; callada: no interrumpe la música de otra app
+    try{navigator.audioSession.type=mudo?'ambient':'playback'}catch(_){}
+    const on=!mudo&&!sonando,ya=ac.currentTime;
+    if(!vol&&on){
       const n=ac.sampleRate*6,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);let v=0;
       for(let i=0;i<n;i++){v=(v+.02*(Math.random()*2-1))/1.02;d[i]=v*3.2}
       for(let i=0;i<4000;i++)d[n-4000+i]=mix(d[n-4000+i],d[0],i/4000);
@@ -667,10 +716,20 @@ $('mar').addEventListener('click',e=>{
       s.buffer=b;s.loop=true;f.type='lowpass';f.frequency.value=750;w.gain.value=.5;o.frequency.value=.11;og.gain.value=.38;vol.gain.value=0;
       o.connect(og).connect(w.gain);s.connect(f).connect(w).connect(vol).connect(ac.destination);s.start();o.start();
     }
-    vol.gain.setTargetAtTime(on?.55:0,ac.currentTime,.4);
-    e.target.setAttribute('aria-pressed',on);e.target.textContent=on?'Silenciar':'Oír el mar';
-  }catch(_){e.target.hidden=true}
-});
+    if(vol)vol.gain.setTargetAtTime(on?(MELODIA?.16:.55):0,ya,.4);
+    if(MELODIA&&!mus&&on){
+      mus=ac.createGain();mus.gain.value=0;mus.connect(ac.destination);
+      partitura.then(y=>{if(!y)return;const b=ac.createBuffer(1,y.length,RITMO),s=ac.createBufferSource();b.getChannelData(0).set(y);s.buffer=b;s.loop=true;s.connect(mus);s.start(Math.max(ac.currentTime,ya+espera))});
+    }
+    if(mus)mus.gain.setTargetAtTime(on?.62:0,ya,.4);
+    $('mar').setAttribute('aria-pressed',!mudo);$('mar').textContent=mudo?(MELODIA?'Música':'Oír el mar'):'Silenciar';
+  }catch(_){$('mar').hidden=true}
+}
+$('mar').addEventListener('click',()=>{mudo=!mudo;ambiente()});
+if(MELODIA)$('mar').hidden=true;   // aparece al abrir el sobre
+// si sale de la página se calla; al volver, sigue
+document.addEventListener('visibilitychange',()=>{if(ac&&!tema)(document.hidden?ac.suspend():mudo?Promise.resolve():ac.resume()).catch(()=>{})});
+addEventListener('pointerdown',()=>{if(ac&&!mudo&&ac.state!=='running')ac.resume().catch(()=>{})});
 
 // ----- reloj -----
 let last=0,time=0;
@@ -698,9 +757,10 @@ const load=(k,s)=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{
   for(let q=0;q<d.length;q+=4)if(d[q+3]>127)px.push({x:(q/4)%c.width,y:Math.floor(q/4/c.width),c:u32(d[q],d[q+1],d[q+2])});
   ART[k]={c,r:f,w:c.width,h:c.height,px};ok()};i.onerror=no;i.src='data:image/png;base64,'+s});
 Promise.all(Object.entries(IMG).map(([k,s])=>load(k,s))).then(()=>{
-  fit();addEventListener('resize',()=>{fit();duo.X=PL.couple.x+PL.couple.w/2;if(duo.on&&!duo.v)duo.x=duo.X;for(const w in G){const p=G[w];if(p.home)Object.assign(p,home(w));else{p.x=clamp(p.x,22,W-22);p.y=clamp(p.y,GY-40,GY+3)}}});
+  fit();addEventListener('resize',refit);
   invite();requestAnimationFrame(frame);
 });
+function refit(){fit();ball.x=Math.min(ball.x,W-14);duo.X=PL.couple.x+PL.couple.w/2;if(duo.on&&!duo.v)duo.x=duo.X;for(const w in G){const p=G[w];if(p.home)Object.assign(p,home(w));else{p.x=clamp(p.x,22,W-22);p.y=clamp(p.y,GY-40,GY+3)}}}
 }
 </script>
 </body>
