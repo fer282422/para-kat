@@ -86,6 +86,7 @@ const CANCION= {boton:'Tu canción', ver:'Ver video', quitar:'Quitar video', enl
 const CINE = false;                // apagado; en true, el botón "Ver video" muestra el video oficial en la tele
 const MUSICA = '';                 // solo la copia del PC: un audio al lado de la página, suena al abrir el sobre
 const MELODIA = !MUSICA;          // la melodía suave del principio (hecha para esta página)
+const SUENA_SOLA = false;          // true: la melodía empieza al abrir el sobre; false: callada hasta tocar "Música"
 const DICEN = {                    // al tocar a cada uno
   dog:['¡Yo también quiero abrazo!'],
   gray:['Un bañito y se me pasa'],
@@ -583,7 +584,7 @@ $('sobre').addEventListener('click',()=>go.click());
 async function invite(){
   env.on=1;await press(INVITA.boton);
   $('sobre').hidden=true;txt.lastElementChild.style.visibility='hidden';env.o=0;chime();if(tema){tema.play().catch(()=>{});$('song').hidden=false}
-  if(MELODIA){mudo=false;$('mar').hidden=false;ambiente(1.3)}
+  if(MELODIA){$('mar').hidden=false;if(SUENA_SOLA){mudo=false;ambiente(1.3)}}
   for(let i=0;i<20;i++){const an=-Math.PI*(.1+.8*i/19),v=rnd(50,110);hearts.push({x:CX-3,y:env.y+6,a:-.75-rnd(.35),s:rnd(6),vx:Math.cos(an)*v,vy:Math.sin(an)*v*.9})}
   await new Promise(r=>timers.push({t:2.7,r}));
   words(INICIO.titulo,INICIO.texto).then(()=>txt.lastElementChild.style.visibility='');await wait(.8);env.on=0;$('song').hidden=false;story();
@@ -644,7 +645,7 @@ for(const w of ['kat','yo','dog','gray','white','orange','ganso']){
 
 // ----- sonido del mar, hecho con ruido -----
 let ac,vol;
-const audio=()=>{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();}
+const audio=()=>{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();try{if(mudo)navigator.audioSession.type='ambient'}catch(_){}}
   Promise.resolve(ac.resume()).catch(()=>{});return ac};
 function meow(){
   try{
@@ -726,7 +727,7 @@ function ambiente(espera=0){
   }catch(_){$('mar').hidden=true}
 }
 $('mar').addEventListener('click',()=>{mudo=!mudo;ambiente()});
-if(MELODIA)$('mar').hidden=true;   // aparece al abrir el sobre
+if(MELODIA){$('mar').hidden=true;$('mar').textContent='Música'}   // aparece al abrir el sobre
 // si sale de la página se calla; al volver, sigue
 document.addEventListener('visibilitychange',()=>{if(ac&&!tema)(document.hidden?ac.suspend():mudo?Promise.resolve():ac.resume()).catch(()=>{})});
 addEventListener('pointerdown',()=>{if(ac&&!mudo&&ac.state!=='running')ac.resume().catch(()=>{})});
